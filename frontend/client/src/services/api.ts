@@ -1,348 +1,204 @@
-const API_BASE = "http://localhost:8000";
+// REENTRY-X Orbital Instrument style: this service boundary keeps mock telemetry replaceable by REST calls without scattering data across views.
 
-export interface Mission {
+export type Mission = {
   name: string;
-  object: string;
-  norad_id: string;
-  cospar_id: string;
-  event_date: string;
-  altitude_km: number;
-  velocity_kms: number;
-  latitude_deg: number;
-  longitude_deg: number;
-  entry_angle_deg: number;
-  heading_deg: number;
-}
+  date: string;
+  norad: string;
+  cospar: string;
+};
 
-export interface TrajectoryPoint {
-  time: number;
+export type Fragment = {
+  id: string;
+  name: string;
+  shortName: string;
+  material: string;
+  status: "GROUND IMPACT" | "NO GROUND IMPACT";
+  risk: number | null;
+  coordinates: [number, number] | null;
+  downrange: string | null;
+  velocity: string | null;
+  flightTime: string | null;
+  consequenceRadius: string | null;
+  populationExposure: string | null;
+  casualtyIndex: string | null;
+  classification: string | null;
+};
+
+export type TrajectoryPoint = {
   altitude: number;
   velocity: number;
-  latitude: number;
-  longitude: number;
-  flight_path_angle?: number;
-  heading?: number;
-  density?: number;
-  gravity?: number;
-  drag_acceleration?: number;
-}
+  angle: number;
+  density: number;
+  drag: number;
+};
 
-export interface Fragment {
-  fragment_id: string;
-  component_name: string;
-  mass_kg: number;
-  area_m2: number;
-  drag_coefficient: number;
-  impact?: boolean;
-  status?: string;
-  latitude?: number;
-  longitude?: number;
-  downrange_km?: number;
-  impact_velocity_km_s?: number;
-}
+export type TrajectoryValidation = {
+  meanGeographicError: number;
+  median: number;
+  best: number;
+  worst: number;
+  meanVelocityError: number;
+  maxVelocityError: number;
+};
+
+export type GeographicValidation = {
+  references: string;
+  datasets: string[];
+};
+
+export type RiskAssessment = {
+  classification: string;
+  maximum: number;
+  average: number;
+};
+
+export type CasualtyAssessment = {
+  maximumIndex: string;
+  classification: string;
+};
+
+export type ImpactLocation = Fragment & { coordinates: [number, number] };
 
 const mission: Mission = {
-  name: "Falcon 9 R/B 62878 – February 19, 2025 Re-entry",
-  object: "Falcon 9 R/B",
-  norad_id: "62878",
-  cospar_id: "2025-022Y",
-  event_date: "19 February 2025",
-  altitude_km: 85.247,
-  velocity_kms: 7.481,
-  latitude_deg: 53.17848,
-  longitude_deg: -1.75813,
-  entry_angle_deg: -2.8,
-  heading_deg: 86.12,
+  name: "Falcon 9 R/B 62878",
+  date: "February 19, 2025 Re-entry",
+  norad: "62878",
+  cospar: "2025-022Y",
 };
 
 const fragments: Fragment[] = [
   {
-    fragment_id: "LOX_Tank",
-    component_name: "LOX Tank",
-    mass_kg: 900,
-    area_m2: 8.0,
-    drag_coefficient: 1.2,
-    impact: true,
-    status: "IMPACT",
-    latitude: 53.1796,
-    longitude: 3.2274,
-    downrange_km: 129.1,
-    impact_velocity_km_s: 0.0248,
+    id: "lox",
+    name: "LOX Tank",
+    shortName: "LOX",
+    material: "Aluminium alloy pressure vessel",
+    status: "GROUND IMPACT",
+    risk: 0.235,
+    coordinates: [53.16306, 6.18655],
+    downrange: "2,814 km",
+    velocity: "0.71 km/s",
+    flightTime: "06:42",
+    consequenceRadius: "15.00 km",
+    populationExposure: "353,429",
+    casualtyIndex: "23.53/100",
+    classification: "MODERATE",
   },
   {
-    fragment_id: "RP_1_Fuel_Tank",
-    component_name: "RP-1 Fuel Tank",
-    mass_kg: 850,
-    area_m2: 7.5,
-    drag_coefficient: 1.2,
-    impact: true,
-    status: "IMPACT",
-    latitude: 53.1796,
-    longitude: 3.0958,
-    downrange_km: 125.5,
-    impact_velocity_km_s: 0.0241,
+    id: "rp1",
+    name: "RP-1 Fuel Tank",
+    shortName: "RP-1",
+    material: "Kerosene tank structure",
+    status: "GROUND IMPACT",
+    risk: 0.234,
+    coordinates: [53.16392, 6.13281],
+    downrange: "2,809 km",
+    velocity: "0.68 km/s",
+    flightTime: "06:39",
+    consequenceRadius: "14.58 km",
+    populationExposure: "333,794",
+    casualtyIndex: "23.36/100",
+    classification: "MODERATE",
   },
   {
-    fragment_id: "Merlin_Vacuum_Engine",
-    component_name: "Merlin Vacuum Engine",
-    mass_kg: 700,
-    area_m2: 5.5,
-    drag_coefficient: 1.2,
-    impact: true,
-    status: "IMPACT",
-    latitude: 53.1798,
-    longitude: 3.5254,
-    downrange_km: 137.5,
-    impact_velocity_km_s: 0.0265,
+    id: "merlin",
+    name: "Merlin Vacuum Engine",
+    shortName: "MERLIN",
+    material: "Niobium nozzle / turbomachinery",
+    status: "GROUND IMPACT",
+    risk: 0.218,
+    coordinates: [53.16096, 6.31307],
+    downrange: "2,826 km",
+    velocity: "0.92 km/s",
+    flightTime: "06:51",
+    consequenceRadius: "11.73 km",
+    populationExposure: "215,984",
+    casualtyIndex: "21.77/100",
+    classification: "MODERATE",
   },
   {
-    fragment_id: "COPV___Pressure_Vessels",
-    component_name: "COPV / Pressure Vessels",
-    mass_kg: 250,
-    area_m2: 3.0,
-    drag_coefficient: 1.2,
-    impact: true,
-    status: "IMPACT",
-    latitude: 53.1796,
-    longitude: 3.1952,
-    downrange_km: 128.2,
-    impact_velocity_km_s: 0.0246,
+    id: "copv",
+    name: "COPV / Pressure Vessels",
+    shortName: "COPV",
+    material: "Composite overwrapped pressure vessel",
+    status: "GROUND IMPACT",
+    risk: 0.152,
+    coordinates: [53.16328, 6.17304],
+    downrange: "2,812 km",
+    velocity: "0.44 km/s",
+    flightTime: "06:40",
+    consequenceRadius: "4.47 km",
+    populationExposure: "31,416",
+    casualtyIndex: "15.16/100",
+    classification: "MODERATE",
   },
   {
-    fragment_id: "Primary_Tank_Structure___Remaining_Hardware",
-    component_name: "Primary Tank Structure / Remaining Hardware",
-    mass_kg: 1200,
-    area_m2: 12.0,
-    drag_coefficient: 1.2,
-    impact: false,
-    status: "LOW VELOCITY",
+    id: "structure",
+    name: "Primary Tank Structure / Remaining Hardware",
+    shortName: "STRUCTURE",
+    material: "Unresolved / non-impacting",
+    status: "NO GROUND IMPACT",
+    risk: null,
+    coordinates: null,
+    downrange: null,
+    velocity: null,
+    flightTime: null,
+    consequenceRadius: null,
+    populationExposure: null,
+    casualtyIndex: null,
+    classification: null,
   },
 ];
-
-const impactLocations = fragments
-  .filter((fragment) => fragment.impact)
-  .map((fragment) => ({
-    component: fragment.component_name,
-    latitude: fragment.latitude!,
-    longitude: fragment.longitude!,
-    downrange_km: fragment.downrange_km!,
-  }));
 
 const trajectory: TrajectoryPoint[] = [
-  {
-    time: 0,
-    altitude: 85247,
-    velocity: 7481,
-    latitude: 53.17848,
-    longitude: -1.75813,
-    flight_path_angle: -2.8,
-    heading: 86.12,
-  },
-  {
-    time: 2,
-    altitude: 84997,
-    velocity: 7470,
-    latitude: 53.18723,
-    longitude: -1.53811,
-    flight_path_angle: -2.9,
-    heading: 86.12,
-  },
-  {
-    time: 18,
-    altitude: 80000,
-    velocity: 7393,
-    latitude: 53.1785,
-    longitude: -0.2541,
-  },
-  {
-    time: 38,
-    altitude: 70000,
-    velocity: 6992,
-    latitude: 53.1785,
-    longitude: 2.4203,
-  },
-  {
-    time: 80,
-    altitude: 60000,
-    velocity: 5963,
-    latitude: 53.1785,
-    longitude: 4.7524,
-  },
-  {
-    time: 112,
-    altitude: 50000,
-    velocity: 4016,
-    latitude: 53.1785,
-    longitude: 6.5334,
-  },
-  {
-    time: 128,
-    altitude: 44517,
-    velocity: 4714,
-    latitude: 53.1785,
-    longitude: 7.5862,
-  },
+  { altitude: 85, velocity: 7.481, angle: -2.8, density: 0.00001, drag: 0.04 },
+  { altitude: 80, velocity: 7.41, angle: -2.96, density: 0.00002, drag: 0.07 },
+  { altitude: 70, velocity: 7.18, angle: -3.18, density: 0.00011, drag: 0.15 },
+  { altitude: 60, velocity: 6.84, angle: -3.42, density: 0.00032, drag: 0.28 },
+  { altitude: 50, velocity: 6.42, angle: -3.73, density: 0.00103, drag: 0.46 },
+  { altitude: 40, velocity: 5.77, angle: -4.18, density: 0.00399, drag: 0.72 },
+  { altitude: 30, velocity: 4.91, angle: -4.94, density: 0.0184, drag: 0.96 },
+  { altitude: 20, velocity: 3.72, angle: -6.12, density: 0.0889, drag: 1.11 },
 ];
 
-const trajectoryValidation = {
+const trajectoryValidation: TrajectoryValidation = {
+  meanGeographicError: 456.62,
+  median: 505.73,
+  best: 0,
+  worst: 757.95,
   meanVelocityError: 0.583,
-  maximumVelocityError: 2.267,
-  meanGeographicTrackError: 443.32,
-  maximumGeographicTrackError: 643.47,
-  totalComparisons: 4503,
-  validationStatus: "REDUCED-ORDER VALIDATION",
+  maxVelocityError: 2.267,
 };
 
-const geographicValidation = {
-  meanError: 798.11,
-  medianError: 799.55,
-  bestError: 790.67,
-  worstError: 802.68,
-  publishedSolutions: 4,
-};
-
-const riskAssessment = [
-  {
-    component: "LOX Tank",
-    location: "53.180, 3.227",
-    risk: 0.235,
-    level: "LOW",
-  },
-  {
-    component: "RP-1 Fuel Tank",
-    location: "53.180, 3.096",
-    risk: 0.234,
-    level: "LOW",
-  },
-  {
-    component: "Merlin Vacuum Engine",
-    location: "53.180, 3.525",
-    risk: 0.218,
-    level: "LOW",
-  },
-  {
-    component: "COPV / Pressure Vessels",
-    location: "53.180, 3.195",
-    risk: 0.152,
-    level: "LOW",
-  },
-];
-
-const casualtyAssessment = {
-  overallClassification: "MODERATE",
-  maximumCasualtyRiskIndex: 23.53,
-  approximatePopulationExposure: 353429,
-  uniqueConsequenceAreaKm2: 706.86,
-  components: [
-    {
-      component: "LOX Tank",
-      latitude: 53.1796,
-      longitude: 3.2274,
-      populationClass: "HIGH",
-      populationDensity: 500,
-      consequenceRadiusKm: 15,
-      consequenceAreaKm2: 706.86,
-      exposedPopulation: 353429,
-      casualtyRiskIndex: 23.53,
-      classification: "MODERATE",
-    },
-    {
-      component: "RP-1 Fuel Tank",
-      latitude: 53.1796,
-      longitude: 3.0958,
-      populationClass: "HIGH",
-      populationDensity: 500,
-      consequenceRadiusKm: 14.58,
-      consequenceAreaKm2: 667.59,
-      exposedPopulation: 333794,
-      casualtyRiskIndex: 23.36,
-      classification: "MODERATE",
-    },
-    {
-      component: "Merlin Vacuum Engine",
-      latitude: 53.1798,
-      longitude: 3.5254,
-      populationClass: "HIGH",
-      populationDensity: 500,
-      consequenceRadiusKm: 11.73,
-      consequenceAreaKm2: 431.97,
-      exposedPopulation: 215984,
-      casualtyRiskIndex: 21.77,
-      classification: "MODERATE",
-    },
-    {
-      component: "COPV / Pressure Vessels",
-      latitude: 53.1796,
-      longitude: 3.1952,
-      populationClass: "HIGH",
-      populationDensity: 500,
-      consequenceRadiusKm: 4.47,
-      consequenceAreaKm2: 62.83,
-      exposedPopulation: 31416,
-      casualtyRiskIndex: 15.16,
-      classification: "MODERATE",
-    },
+const geographicValidation: GeographicValidation = {
+  references: "Reconstructed ballistic-fit validation references",
+  datasets: [
+    "ballistic_fit_sharedstart_1.h5",
+    "ballistic_fit_sharedstart_2.h5",
+    "ballistic_fit_sharedstart_5_1.h5",
+    "ballistic_fit_sharedstart_9_1.h5",
   ],
 };
 
-export async function getMission(): Promise<Mission> {
-  return mission;
-}
+const riskAssessment: RiskAssessment = {
+  classification: "LOW",
+  maximum: 0.235,
+  average: 0.210,
+};
 
-export async function getTrajectory(): Promise<TrajectoryPoint[]> {
-  return trajectory;
-}
+const casualtyAssessment: CasualtyAssessment = {
+  maximumIndex: "23.53/100",
+  classification: "MODERATE",
+};
 
-export async function getFragments(): Promise<Fragment[]> {
-  return fragments;
-}
+const delay = <T,>(value: T): Promise<T> => Promise.resolve(value);
 
-export async function getImpactLocations() {
-  return impactLocations;
-}
-
-export async function getTrajectoryValidation() {
-  return trajectoryValidation;
-}
-
-export async function getGeographicValidation() {
-  return geographicValidation;
-}
-
-export async function getRiskAssessment() {
-  return riskAssessment;
-}
-
-export async function getCasualtyAssessment() {
-  return casualtyAssessment;
-}
-
-/*
- * Backend-ready helper.
- *
- * Later we can replace the mock functions above with calls such as:
- *
- * fetch(`${API_BASE}/api/mission`)
- *
- * without changing the React components.
- */
-export async function backendRequest<T>(
-  endpoint: string,
-  options?: RequestInit
-): Promise<T> {
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options?.headers || {}),
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Backend request failed: ${response.status} ${response.statusText}`
-    );
-  }
-
-  return response.json();
-}
+export const getMission = (): Promise<Mission> => delay(mission);
+export const getTrajectory = (): Promise<TrajectoryPoint[]> => delay(trajectory);
+export const getTrajectoryValidation = (): Promise<TrajectoryValidation> => delay(trajectoryValidation);
+export const getGeographicValidation = (): Promise<GeographicValidation> => delay(geographicValidation);
+export const getFragments = (): Promise<Fragment[]> => delay(fragments);
+export const getImpactLocations = (): Promise<ImpactLocation[]> => delay(
+  fragments.filter((fragment): fragment is ImpactLocation => fragment.coordinates !== null),
+);
+export const getRiskAssessment = (): Promise<RiskAssessment> => delay(riskAssessment);
+export const getCasualtyAssessment = (): Promise<CasualtyAssessment> => delay(casualtyAssessment);
